@@ -4,7 +4,6 @@
 #import <sys/stat.h>
 #import <sys/mount.h>
 #import <sys/sysctl.h>
-#import <sys/ptrace.h>
 #import <mach-o/dyld.h>
 #import <AdSupport/AdSupport.h>
 #import <dlfcn.h>
