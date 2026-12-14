@@ -1,0 +1,21 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Theos
+        run: |
+          export THEOS=$HOME/theos
+          git clone --depth 1 --recursive https://github.com/theos/theos.git $THEOS
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+      - name: Build
+        run: make package FINALPACKAGE=1
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFLAntiBan
+          path: |
+            .theos/_/Library/MobileSubstrate/DynamicLibraries/*.dylib
+            .theos/_/Library/MobileSubstrate/DynamicLibraries/*.plist
