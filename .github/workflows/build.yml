@@ -1,21 +1,63 @@
 name: build
-on: [push, workflow_dispatch]
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-13
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          brew install xz
+          sudo xcode-select -s /Applications/Xcode.app
+
       - name: Setup Theos
         run: |
-          export THEOS=$HOME/theos
-          git clone --depth 1 --recursive https://github.com/theos/theos.git $THEOS
-          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          set -e
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch Orion
+        run: |
+          set -e
+          mkdir -p "$THEOS/vendor/lib" /tmp/orion
+          cd /tmp/orion
+          curl -fsSL -A "Mozilla/5.0" https://repo.coolstar.org/Packages -o Packages
+          FILE=$(awk '/^Package: liborion$/{f=1} f&&/^Filename:/{print $2; exit}' Packages)
+          test -n "$FILE"
+          echo "downloading $FILE"
+          curl -fsSL -A "Mozilla/5.0" -o orion.deb "https://repo.coolstar.org/$FILE"
+          ar x orion.deb
+          DATA=$(ls data.tar.* | head -n1)
+          case "$DATA" in
+            *.xz)  tar -xJf "$DATA" ;;
+            *.lzma) tar --lzma -xf "$DATA" ;;
+            *)     tar -xf "$DATA" ;;
+          esac
+          cp -R ./usr/lib/Orion.framework "$THEOS/vendor/lib/"
+
       - name: Build
-        run: make package FINALPACKAGE=1
-      - name: Upload dylib
-        uses: actions/upload-artifact@v4
+        run: make clean && make
+
+      - name: Collect dylib
+        run: |
+          set -e
+          mkdir -p out
+          SRC=$(ls .theos/obj/arm64/*.dylib | head -n1)
+          cp "$SRC" out/CFLAntiBan.dylib
+          install_name_tool -id @executable_path/Frameworks/CFLAntiBan.dylib out/CFLAntiBan.dylib
+          otool -L out/CFLAntiBan.dylib
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
         with:
           name: CFLAntiBan
-          path: |
-            .theos/_/Library/MobileSubstrate/DynamicLibraries/*.dylib
-            .theos/_/Library/MobileSubstrate/DynamicLibraries/*.plist
+          path: out/CFLAntiBan.dylib
+          if-no-files-found: error
