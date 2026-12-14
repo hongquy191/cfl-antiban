@@ -25,6 +25,7 @@ jobs:
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
 
       - name: Fetch Orion
+        if: false
         run: |
           set -e
           mkdir -p "$THEOS/vendor/lib" /tmp/orion
